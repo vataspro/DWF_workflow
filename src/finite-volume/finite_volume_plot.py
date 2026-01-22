@@ -6,9 +6,11 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.optimize import curve_fit
 from matplotlib.ticker import ScalarFormatter
+from matplotlib.colors import TABLEAU_COLORS
 
 plt.style.use("tableau-colorblind10")
 
+colours = list(TABLEAU_COLORS)
 
 # ============================================================
 # Readers
@@ -250,10 +252,13 @@ def main():
 
     xx = np.linspace(np.min(X), np.max(X))
     ns = xx / Y[-1]
-    plt.plot(xx, fit_func(ns, *popt), "k--")
+    plt.plot(xx, fit_func(ns, *popt), "--", c=colours[0])
 
-    ax.set_ylabel(r"$am_{PS}$")
-    ax.set_xlabel(r"$m_{PS}^{inf} L$")
+    # Plot hline for m_ps^inf
+    plt.hlines(m_ps, *ax.get_xlim(), color="black", label=r"$m_{\mathrm{PS}}^{\mathrm{inf}}$")
+
+    ax.set_ylabel(r"$am_{\mathrm{PS}}$")
+    ax.set_xlabel(r"$m_{\mathrm{PS}}^{\mathrm{inf}} L$")
 
     # Make N_s labels on points
     for i in range(len(X)):
