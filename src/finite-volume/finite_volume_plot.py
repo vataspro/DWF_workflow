@@ -235,8 +235,9 @@ def main():
     X = X * Y[-1] # m_PS^inf * L
 
     m_ps = Y[-1]
-    def fit_func(Ns, A):
-        return m_ps * (1 + A * (m_ps)**(3/2) / np.sqrt(Ns) * np.exp(-m_ps * Ns))
+    def fit_func(Ns, A, mps_inf):
+        #return m_ps * (1 + A * (m_ps)**(3/2) / np.sqrt(Ns) * np.exp(-m_ps * Ns))
+        return mps_inf * (1 + A * (mps_inf)**(3/2) / np.sqrt(Ns) * np.exp(-mps_inf * Ns))
 
     popt, pcov = curve_fit(fit_func, Ns, Y, sigma=Yerr)
 
