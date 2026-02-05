@@ -533,7 +533,6 @@ rule plot_mps_mv:
 rule plot_finite_volume:
     input:
         spectrum = lambda w: ensemble_files(w.subdir, "spectrum/spectrum.txt"),
-        wflow    = lambda w: ensemble_files(w.subdir, "wflow/summary.txt"),
         metadata = "metadata/{subdir}/ensembles.csv",
         script = "src/finite-volume/finite_volume_plot.py"
     output:
@@ -544,7 +543,6 @@ rule plot_finite_volume:
         "python src/finite-volume/finite_volume_plot.py "
         "--plot_styles {config[plot_styles]} "
         "--spectrum {input.spectrum} "
-        "--wflow {input.wflow} "
         "--metadata_csv {input.metadata} "
         "--am {wildcards.am} "
         "--beta {wildcards.beta} "
