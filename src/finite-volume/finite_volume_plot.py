@@ -52,26 +52,6 @@ def read_spectrum_file(filename):
     return df
 
 
-def read_wflow_summary(filename):
-    """Robust reader for wflow summary files."""
-    try:
-        df = pd.read_csv(filename, sep=r"\s+", comment="#", header=None)
-    except Exception as e:
-        raise ValueError(f"Could not read wflow file: {filename}\n{e}")
-
-    if df.empty:
-        raise ValueError(f"ERROR: wflow file '{filename}' contains no data rows.")
-
-    if df.shape[1] < 2:
-        raise ValueError(
-            f"ERROR: wflow file '{filename}' does not have at least 2 numeric columns."
-        )
-
-    w0_sq = float(df.iloc[0, 0])
-    w0_sq_err = float(df.iloc[0, 1])
-    return w0_sq, w0_sq_err
-
-
 def read_metadata(metadata_csv):
     """Reads ensembles.csv (must contain beta and mass)."""
     df = pd.read_csv(metadata_csv)
@@ -164,7 +144,6 @@ def main():
     parser = argparse.ArgumentParser(description="Plot (a*m_PS, m_PS^inf * L)  with error bars.")
     parser.add_argument("--plot_styles", default="")
     parser.add_argument("--spectrum", nargs="+", required=True)
-    parser.add_argument("--wflow", nargs="+", required=True)
     parser.add_argument("--metadata_csv", required=True)
     parser.add_argument("--am", required=True)
     parser.add_argument("--beta", required=True)
@@ -176,22 +155,12 @@ def main():
 
     metadata = read_metadata(args.metadata_csv)
 
-    #unique_betas = sorted(metadata["beta"].unique())
-    #unique_masses = sorted(metadata["mass"].unique())
-
-    #beta_colors = {b: f"C{i % 10}" for i, b in enumerate(unique_betas)}
-    #marker_cycle = ["o", "s", "^", "v", "D", "P", "X", "*", "h", "x"]
-    #mass_markers = {m: marker_cycle[i % len(marker_cycle)] for i, m in enumerate(unique_masses)}
-
-    if len(args.spectrum) != len(args.wflow):
-        raise ValueError("Number of --spectrum files must equal number of --wflow files.")
-
     X, Y, Yerr = [], [], []
     BETA, MASS = float(args.beta), float(args.am)
 
 
     # For every ensemble
-    for spec_path, wflow_path in zip(args.spectrum, args.wflow):
+    for spec_path in args.spectrum:
 
         beta, mass = extract_beta_mass_from_path(spec_path)
         Ns = extract_Ns_from_path(spec_path)
@@ -212,8 +181,6 @@ def main():
             if spec_df is None:
                 continue
     
-            w0_sq, w0_sq_err = read_wflow_summary(wflow_path)
-    
             for _, row in spec_df.iterrows():
                 
                 am_ps, am_ps_err = row["am_ps"], row["am_ps_err"]
@@ -224,12 +191,11 @@ def main():
                 
             X.append(Ns)
 
-
+    # Get plot points as arrays
     X, Y, Yerr = map(np.array, (X, Y, Yerr))
 
-    #Ns_max_idx = np.argsort(X)[-1]
     idx = np.argsort(X)
-    X = X[idx]; Y = Y[idx]; Yerr = Yerr[idx];
+    X = X[idx]; Y = Y[idx]; Yerr = Yerr[idx]; # sort plot points
 
     Ns = np.copy(X)
     X = X * Y[-1] # m_PS^inf * L
@@ -237,9 +203,9 @@ def main():
     m_ps = Y[-1]
     def fit_func(Ns, A, mps_inf):
         #return m_ps * (1 + A * (m_ps)**(3/2) / np.sqrt(Ns) * np.exp(-m_ps * Ns))
-        return mps_inf * (1 + A * (mps_inf)**(3/2) / np.sqrt(Ns) * np.exp(-mps_inf * Ns))
+        return mps_inf * (1 + A * 1/(mps_inf *  Ns)**(3/2.) * np.exp(-mps_inf * Ns))
 
-    popt, pcov = curve_fit(fit_func, Ns, Y, sigma=Yerr)
+    popt, pcov = curve_fit(fit_func, Ns[1:], Y[1:], sigma=Yerr[1:])
 
 
     # ============================================================
@@ -256,7 +222,8 @@ def main():
     plt.plot(xx, fit_func(ns, *popt), "--", c=colours[0])
 
     # Plot hline for m_ps^inf
-    plt.hlines(m_ps, *ax.get_xlim(), color="black", label=r"$m_{\mathrm{PS}}^{\mathrm{inf}}$")
+    #plt.hlines(m_ps, *ax.get_xlim(), color="black", label=r"$m_{\mathrm{PS}}^{\mathrm{inf}}$")
+    plt.hlines(popt[1], *ax.get_xlim(), color="black", label=r"$m_{\mathrm{PS}}^{\mathrm{inf}}$")
 
     ax.set_ylabel(r"$am_{\mathrm{PS}}$")
     ax.set_xlabel(r"$m_{\mathrm{PS}}^{\mathrm{inf}} L$")
