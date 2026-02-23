@@ -555,8 +555,8 @@ def main():
     fps0, fps1 = int(args.plateau_start_fps), int(args.plateau_end_fps)
     z0,  z1    = int(args.plateau_start_Z),   int(args.plateau_end_Z)
 
-    pt_files   = sorted(glob.glob(os.path.join(args.input_dir, "pt_ll.*.h5")))
-    mres_files = sorted(glob.glob(os.path.join(args.input_dir, "mres.*.h5")))
+    pt_files   = sorted(glob.glob(os.path.join(args.input_dir, "pt_ll.*.h5")), key=lambda s: int(os.path.basename(s).split(".")[1]))
+    mres_files = sorted(glob.glob(os.path.join(args.input_dir, "mres.*.h5")), key=lambda s: int(os.path.basename(s).split(".")[1]))
 
     if len(pt_files) == 0:
         raise RuntimeError("No pt_ll files found.")
