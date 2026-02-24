@@ -515,6 +515,68 @@ def plot_fps_two_panel(
 
 
 ##############################################################################
+#                                 AUTOCORR                                   #
+##############################################################################
+
+def ms_autocorr_time(x, c=4.0):
+    """Madras–Sokal integrated autocorrelation time (self-consistent window)."""
+    x = np.asarray(x, np.float64)
+    n = x.size
+    print(n)
+    if n < 8:
+        return np.nan, np.nan
+
+    # Center
+    x = x - np.mean(x)
+
+    # Variance check (use gamma(0) from data)
+    gamma0 = np.mean(x * x)
+    if not np.isfinite(gamma0) or gamma0 <= 1e-15:
+        return np.nan, np.nan
+
+    # FFT autocovariance (raw sums), then convert to unbiased autocovariance gamma(t)
+    nfft = 1 << (2 * n - 1).bit_length()
+    fx = np.fft.rfft(x, nfft)
+    acov_raw = np.fft.irfft(fx * np.conjugate(fx), nfft)[:n].real
+
+    # unbiased: gamma(t) = (sum_{i=0}^{n-t-1} x_i x_{i+t}) / (n - t)
+    denom = (n - np.arange(n)).astype(np.float64)
+    gamma = acov_raw / denom
+
+    # Normalized autocorrelation
+    rho = gamma / gamma[0]
+    rho[~np.isfinite(rho)] = 0.0
+    rho = np.clip(rho, -1.0, 1.0)
+
+    # Self-consistent window iteration: W = floor(c * tau)
+    tau = 0.5
+    W = 1
+    for _ in range(1000):
+        W = int(max(1, np.floor(c * tau)))
+        if W >= n:
+            W = n - 1
+            break
+
+        new_tau = 0.5 + np.sum(rho[1:W + 1])
+
+        if not np.isfinite(new_tau) or new_tau <= 0:
+            return np.nan, np.nan
+
+        if abs(new_tau - tau) < 1e-5:
+            tau = new_tau
+            break
+
+        tau = new_tau
+
+    if not np.isfinite(tau) or tau <= 0:
+        return np.nan, np.nan
+
+    # Same style as your original error estimate
+    tau_err = tau * np.sqrt((4.0 * W + 2.0) / n)
+    return float(tau), float(tau_err)
+
+
+##############################################################################
 #                                   MAIN                                     #
 ##############################################################################
 
@@ -542,7 +604,7 @@ def main():
     parser.add_argument("--beta", type=float, default=0)
     parser.add_argument("--mass", type=float, default=0)
     parser.add_argument("--Ns", type=int, default=0)
-    parser.add_argument("--n_boot", type=int, default=1000)
+    parser.add_argument("--n_boot", type=int, default=200)
     parser.add_argument("--svdcut", type=float, default=1e-8)
 
     args = parser.parse_args()
@@ -589,10 +651,17 @@ def main():
     Ls  = np.array(Ls)
     Rs  = np.array(Rs)
 
+    # Get autocorrelation time of correlator at plateau start
+    ps_tau, ps_tau_err = ms_autocorr_time(ps[:, ps0])
+    nskip = int(np.ceil(ps_tau))
+
     N, T = ps.shape
 
+    print(N, nskip)
+    sample_size = int(N//nskip) # thin the bootstrap measurements by the autocorr time
+
     rng = np.random.default_rng()
-    boot_idx = rng.integers(0, N, size=(args.n_boot, N))
+    boot_idx = rng.integers(0, N, size=(args.n_boot, sample_size))
 
     # Effective masses for plots: use folded correlators
     ps_fold  = fold_periodic(ps)
@@ -658,6 +727,26 @@ def main():
     tZ   = tZ_plot[z_plot_mask]
     Zt   = Zt_plot[z_plot_mask]
     Zerr = Zerr_plot[z_plot_mask]
+
+    # Calculate bootstrap error on mps and mv
+    mps_bs_samples = []
+    mv_bs_samples = []
+    for bs_sample_idx in range(args.n_boot):
+
+        # Fit each bootstrap sample
+        fit_sim_ = fit_simultaneous_PP_A0P(ps[boot_idx[bs_sample_idx]], 
+                                           a0p[boot_idx[bs_sample_idx]], 
+                                           fps0,
+                                           fps1,
+                                           svdcut=args.svdcut)
+
+
+        mps_sim_gv_ = fit_sim_.p["m_ps"][0]
+        mps_sim_  = float(gv.mean(mps_sim_gv_))
+
+        mps_bs_samples.append(mps_sim_)
+
+    dmps_sim = np.std(mps_bs_samples)
 
     # Output 
     with open(args.output_file, "w") as f:
