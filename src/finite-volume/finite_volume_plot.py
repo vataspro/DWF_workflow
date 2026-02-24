@@ -205,7 +205,8 @@ def main():
         #return m_ps * (1 + A * (m_ps)**(3/2) / np.sqrt(Ns) * np.exp(-m_ps * Ns))
         return mps_inf * (1 + A * 1/(mps_inf *  Ns)**(3/2.) * np.exp(-mps_inf * Ns))
 
-    popt, pcov = curve_fit(fit_func, Ns[1:], Y[1:], sigma=Yerr[1:])
+    fit_from = 0
+    popt, pcov = curve_fit(fit_func, Ns[fit_from:], Y[fit_from:], sigma=Yerr[fit_from:])
 
 
     # ============================================================
